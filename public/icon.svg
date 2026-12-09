@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#FAF8F4" />
+  <circle cx="256" cy="256" r="176" fill="#FFFFFF" stroke="#2F6B4B" stroke-width="22" />
+  <circle cx="256" cy="256" r="136" stroke="#D9D1C3" stroke-width="6" />
+  <!-- Plate divisions: half veggies, quarter protein, quarter carbs -->
+  <path d="M256 120 V392" stroke="#2F6B4B" stroke-width="10" stroke-linecap="round" />
+  <path d="M256 256 H392" stroke="#2F6B4B" stroke-width="10" stroke-linecap="round" />
+  <!-- Leaf motif in left vegetable half -->
+  <path d="M168 296 C158 232, 188 186, 224 182 C226 226, 206 276, 168 296 Z" fill="#3D7A57" />
+  <path d="M168 296 C188 260, 204 226, 224 182" stroke="#FAF8F4" stroke-width="6" stroke-linecap="round" />
+  <!-- Warm terracotta dot in top-right quarter -->
+  <circle cx="316" cy="206" r="24" fill="#B85D38" />
+  <!-- Soft wheat/grain arc in bottom-right quarter -->
+  <circle cx="316" cy="306" r="22" fill="#C89B54" />
+</svg>

@@ -1,0 +1,6 @@
+{
+  "name": "Тарелка Марины",
+  "description": "Домашний помощник по питанию без жёстких диет: баланс тарелки, меню на неделю с пересчётом порций, список покупок, трекер воды и шпаргалка по продуктам.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

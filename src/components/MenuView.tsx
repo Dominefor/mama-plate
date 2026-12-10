@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Search,
   Share,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   X,
@@ -25,11 +26,15 @@ import {
 } from '../types/nutrition';
 import { getCurrentDayKey } from '../utils/formatters';
 import { exportToAppleNotes, formatFavoritesForNotes } from '../utils/exportNotes';
+import { assessRecipeForGout } from '../utils/goutRules';
 import { isRecipeAllowed } from '../utils/menuPlanner';
 import { FridgeFinderPanel } from './FridgeFinderPanel';
 
 interface MenuViewProps {
   portions: 1 | 2;
+  sashaGoutMode: boolean;
+  onToggleSashaGoutMode: () => void;
+  onOpenGoutGuide: () => void;
   dailyTargets: MacroValues;
   weeklyPlan: WeeklyPlan;
   favoriteRecipeIds: string[];
@@ -66,6 +71,9 @@ const EXCLUDE_OPTIONS: { tag: ExcludeTag; label: string }[] = [
 
 export const MenuView: React.FC<MenuViewProps> = ({
   portions,
+  sashaGoutMode,
+  onToggleSashaGoutMode,
+  onOpenGoutGuide,
   dailyTargets,
   weeklyPlan,
   favoriteRecipeIds,
@@ -147,15 +155,35 @@ export const MenuView: React.FC<MenuViewProps> = ({
       );
     }
     return candidates.sort((a, b) => {
-      const aBlocked = isRecipeAllowed(a, excludedTags, excludedProductIds, excludedRecipeIds)
+      const aBlocked = isRecipeAllowed(
+        a,
+        excludedTags,
+        excludedProductIds,
+        excludedRecipeIds,
+        sashaGoutMode
+      )
         ? 0
         : 1;
-      const bBlocked = isRecipeAllowed(b, excludedTags, excludedProductIds, excludedRecipeIds)
+      const bBlocked = isRecipeAllowed(
+        b,
+        excludedTags,
+        excludedProductIds,
+        excludedRecipeIds,
+        sashaGoutMode
+      )
         ? 0
         : 1;
       return aBlocked - bBlocked;
     });
-  }, [activeReplace, replaceFilter, replaceSearch, excludedTags, excludedProductIds, excludedRecipeIds]);
+  }, [
+    activeReplace,
+    replaceFilter,
+    replaceSearch,
+    sashaGoutMode,
+    excludedTags,
+    excludedProductIds,
+    excludedRecipeIds,
+  ]);
 
   const handleExportFavorites = async () => {
     const text = formatFavoritesForNotes(favoriteRecipes, portions);
@@ -220,6 +248,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
       {subTab === 'fridge' ? (
         <FridgeFinderPanel
+          sashaGoutMode={sashaGoutMode}
           excludedTags={excludedTags}
           excludedProductIds={excludedProductIds}
           excludedRecipeIds={excludedRecipeIds}
@@ -253,6 +282,29 @@ export const MenuView: React.FC<MenuViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onToggleSashaGoutMode}
+                className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                  sashaGoutMode
+                    ? 'bg-[#2F6B4B] border-[#2F6B4B] text-white'
+                    : 'border-[#E6E0D4] dark:border-[#33302B] bg-white dark:bg-[#201E1B] text-[#4A453D] dark:text-[#D1CBBF]'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {sashaGoutMode ? 'Подагра Саши: учтена' : 'Учитывать подагру Саши'}
+              </button>
+
+              {sashaGoutMode && (
+                <button
+                  type="button"
+                  onClick={onOpenGoutGuide}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold border border-[#DCE6DC] dark:border-[#2E3F34] bg-[#F4F7F4] dark:bg-[#1E2922] text-[#2F6B4B] dark:text-[#6BB68B] cursor-pointer whitespace-nowrap"
+                >
+                  Памятка №6
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onOpenTargetsModal}
@@ -386,8 +438,10 @@ export const MenuView: React.FC<MenuViewProps> = ({
                 recipe,
                 excludedTags,
                 excludedProductIds,
-                excludedRecipeIds
+                excludedRecipeIds,
+                sashaGoutMode
               );
+              const goutInfo = sashaGoutMode ? assessRecipeForGout(recipe) : null;
 
               return (
                 <div
@@ -419,9 +473,15 @@ export const MenuView: React.FC<MenuViewProps> = ({
                       {recipe.shortBenefit}
                     </p>
 
+                    {goutInfo && goutInfo.status === 'adapt' && (
+                      <p className="text-xs font-medium text-[#7B5D19] dark:text-[#E5C97B]">
+                        Для Саши: {goutInfo.tip}
+                      </p>
+                    )}
+
                     {blocked && (
                       <p className="text-xs font-medium text-[#B85D38] dark:text-[#E08A63]">
-                        В рецепте есть исключённый продукт — нажмите «Заменить».
+                        Не подходит по вашим исключениям или диете Саши — нажмите «Заменить».
                       </p>
                     )}
                   </div>
@@ -647,8 +707,10 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     cand,
                     excludedTags,
                     excludedProductIds,
-                    excludedRecipeIds
+                    excludedRecipeIds,
+                    sashaGoutMode
                   );
+                  const candGout = sashaGoutMode ? assessRecipeForGout(cand) : null;
                   return (
                     <button
                       key={cand.id}
@@ -683,7 +745,9 @@ export const MenuView: React.FC<MenuViewProps> = ({
                       </div>
                       {blocked && (
                         <div className="text-xs text-[#B85D38] dark:text-[#E08A63] mt-1">
-                          Содержит исключённый продукт или скрыт вами ранее
+                          {candGout?.status === 'avoid'
+                            ? `Саше не подходит: ${candGout.reasons.join(', ')}`
+                            : 'Содержит исключённый продукт или скрыт вами ранее'}
                         </div>
                       )}
                     </button>

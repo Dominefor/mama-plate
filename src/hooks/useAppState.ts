@@ -25,6 +25,7 @@ const createEmptyDay = (date: string): DailyProgress => ({
   eatenMeals: [],
   extraSnacks: [],
   warmupDone: false,
+  strengthDone: false,
   plateChecks: {
     veggiesTwice: false,
     proteinEnough: false,
@@ -34,6 +35,7 @@ const createEmptyDay = (date: string): DailyProgress => ({
 
 const DEFAULT_STATE: UserState = {
   portions: 1,
+  sashaGoutMode: false,
   theme: 'light',
   fontScale: 'normal',
   soundEnabled: true,
@@ -141,6 +143,25 @@ export function useAppState() {
     setState((prev) => ({ ...prev, portions }));
   }, []);
 
+  const toggleSashaGoutMode = useCallback(() => {
+    setState((prev) => {
+      const nextMode = !prev.sashaGoutMode;
+      const { plan } = sanitizeWeeklyPlan(
+        prev.weeklyPlan,
+        prev.dailyTargets,
+        prev.excludedTags,
+        prev.excludedProductIds,
+        prev.excludedRecipeIds,
+        nextMode
+      );
+      return {
+        ...prev,
+        sashaGoutMode: nextMode,
+        weeklyPlan: plan,
+      };
+    });
+  }, []);
+
   const toggleTheme = useCallback(() => {
     setState((prev) => ({
       ...prev,
@@ -170,7 +191,8 @@ export function useAppState() {
             dailyTargets,
             prev.excludedTags,
             prev.excludedProductIds,
-            prev.excludedRecipeIds
+            prev.excludedRecipeIds,
+            prev.sashaGoutMode
           )
         : prev.weeklyPlan;
       return {
@@ -188,7 +210,8 @@ export function useAppState() {
         prev.dailyTargets,
         prev.excludedTags,
         prev.excludedProductIds,
-        prev.excludedRecipeIds
+        prev.excludedRecipeIds,
+        prev.sashaGoutMode
       ),
     }));
   }, []);
@@ -318,25 +341,29 @@ export function useAppState() {
     [todayKey]
   );
 
-  const markWarmupDone = useCallback(() => {
-    setState((prev) => {
-      const current = prev.dailyProgressByDate[todayKey] || createEmptyDay(todayKey);
-      return {
-        ...prev,
-        dailyProgressByDate: {
-          ...prev.dailyProgressByDate,
-          [todayKey]: {
-            ...current,
-            warmupDone: true,
-            plateChecks: {
-              ...current.plateChecks,
-              gentleWalk: true,
+  const markWarmupDone = useCallback(
+    (isStrength = false) => {
+      setState((prev) => {
+        const current = prev.dailyProgressByDate[todayKey] || createEmptyDay(todayKey);
+        return {
+          ...prev,
+          dailyProgressByDate: {
+            ...prev.dailyProgressByDate,
+            [todayKey]: {
+              ...current,
+              warmupDone: true,
+              strengthDone: Boolean(current.strengthDone || isStrength),
+              plateChecks: {
+                ...current.plateChecks,
+                gentleWalk: true,
+              },
             },
           },
-        },
-      };
-    });
-  }, [todayKey]);
+        };
+      });
+    },
+    [todayKey]
+  );
 
   const addWaistEntry = useCallback(
     (cm: number, feeling: WaistFeeling, note?: string) => {
@@ -393,7 +420,8 @@ export function useAppState() {
         prev.dailyTargets,
         prev.excludedTags,
         prev.excludedProductIds,
-        prev.excludedRecipeIds
+        prev.excludedRecipeIds,
+        prev.sashaGoutMode
       ),
     }));
   }, []);
@@ -421,7 +449,8 @@ export function useAppState() {
         prev.dailyTargets,
         nextTags,
         prev.excludedProductIds,
-        prev.excludedRecipeIds
+        prev.excludedRecipeIds,
+        prev.sashaGoutMode
       );
       return {
         ...prev,
@@ -442,7 +471,8 @@ export function useAppState() {
         prev.dailyTargets,
         prev.excludedTags,
         nextIds,
-        prev.excludedRecipeIds
+        prev.excludedRecipeIds,
+        prev.sashaGoutMode
       );
       return {
         ...prev,
@@ -463,7 +493,8 @@ export function useAppState() {
         prev.dailyTargets,
         prev.excludedTags,
         prev.excludedProductIds,
-        nextIds
+        nextIds,
+        prev.sashaGoutMode
       );
       return {
         ...prev,
@@ -574,6 +605,7 @@ export function useAppState() {
     waterGoalJustReached,
     dismissWaterCelebration,
     setPortions,
+    toggleSashaGoutMode,
     toggleTheme,
     toggleFontScale,
     toggleSound,

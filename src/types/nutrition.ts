@@ -194,7 +194,16 @@ export interface WarmupRoutine {
   subtitle: string;
   totalMinutes: number;
   whenToDo: string;
+  isStrength?: boolean;
+  levelNote?: string;
   exercises: WarmupExercise[];
+}
+
+export interface ExerciseGuideline {
+  id: string;
+  title: string;
+  rule: string;
+  detail: string;
 }
 
 export interface DailyProgress {
@@ -203,6 +212,7 @@ export interface DailyProgress {
   eatenMeals: MealSlotType[];
   extraSnacks?: ExtraSnackEntry[];
   warmupDone?: boolean;
+  strengthDone?: boolean;
   plateChecks: {
     veggiesTwice: boolean;
     proteinEnough: boolean;
@@ -210,8 +220,18 @@ export interface DailyProgress {
   };
 }
 
+export type GoutStatus = 'safe' | 'adapt' | 'avoid';
+
+export interface GoutAssessment {
+  status: GoutStatus;
+  summary: string;
+  tip: string;
+  reasons: string[];
+}
+
 export interface UserState {
   portions: 1 | 2;
+  sashaGoutMode: boolean;
   theme: 'light' | 'dark';
   fontScale: 'normal' | 'large';
   soundEnabled: boolean;

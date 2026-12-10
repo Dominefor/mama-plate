@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Share,
+  ShieldCheck,
   Timer,
   X,
 } from 'lucide-react';
@@ -26,12 +27,14 @@ import {
   sumRecipeWeight,
 } from '../utils/formatters';
 import { exportToAppleNotes, formatRecipeForNotes } from '../utils/exportNotes';
+import { assessRecipeForGout } from '../utils/goutRules';
 import { playTimerDoneChime } from '../utils/sound';
 import { RecipeImage } from './RecipeImage';
 
 interface RecipeSheetProps {
   recipe: Recipe | null;
   defaultPortions: 1 | 2;
+  sashaGoutMode: boolean;
   soundEnabled: boolean;
   isFavorite: boolean;
   isExcluded: boolean;
@@ -45,6 +48,7 @@ interface RecipeSheetProps {
 export const RecipeSheet: React.FC<RecipeSheetProps> = ({
   recipe,
   defaultPortions,
+  sashaGoutMode,
   soundEnabled,
   isFavorite,
   isExcluded,
@@ -130,6 +134,7 @@ export const RecipeSheet: React.FC<RecipeSheetProps> = ({
   if (!recipe) return null;
 
   const totalWeight = sumRecipeWeight(recipe, portions);
+  const goutInfo = sashaGoutMode || portions >= 2 ? assessRecipeForGout(recipe) : null;
 
   const handleShareToNotes = async () => {
     const text = formatRecipeForNotes(recipe, portions);
@@ -228,6 +233,25 @@ export const RecipeSheet: React.FC<RecipeSheetProps> = ({
               {recipe.nutritionNote}
             </p>
           </div>
+
+          {/* Подсказка для Саши (подагра, стол №6) */}
+          {goutInfo && (
+            <div
+              className={`rounded-2xl border p-4 space-y-1 ${
+                goutInfo.status === 'avoid'
+                  ? 'bg-[#FDF5F1] dark:bg-[#2B201B] border-[#ECD3C6] dark:border-[#4D3428] text-[#7A3519] dark:text-[#F0B499]'
+                  : goutInfo.status === 'adapt'
+                  ? 'bg-[#FAF6EA] dark:bg-[#282317] border-[#E5D7AE] dark:border-[#4A4024] text-[#664D14] dark:text-[#E8CF8E]'
+                  : 'bg-[#F4F7F4] dark:bg-[#1E2922] border-[#DCE6DC] dark:border-[#2E3F34] text-[#234E36] dark:text-[#96D1AE]'
+              }`}
+            >
+              <div className="font-semibold flex items-center gap-2 text-sm sm:text-base">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Для Саши (подагра, стол №6): {goutInfo.summary}</span>
+              </div>
+              <p className="text-xs sm:text-sm leading-relaxed opacity-95">{goutInfo.tip}</p>
+            </div>
+          )}
 
           {/* Кликабельное КБЖУ и клетчатка (нажми на любой показатель -> объяснение) */}
           <div className="rounded-2xl border border-[#E6E0D4] dark:border-[#33302B] bg-[#FAF8F4] dark:bg-[#25221E] p-4 space-y-2.5">

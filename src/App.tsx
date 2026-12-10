@@ -21,6 +21,7 @@ import { RecipeSheet } from './components/RecipeSheet';
 import { SettingsModal } from './components/SettingsModal';
 import { TargetsModal } from './components/TargetsModal';
 import { NutrientInfoSheet } from './components/NutrientInfoSheet';
+import { GoutGuideSheet } from './components/GoutGuideSheet';
 
 type AppTab = 'today' | 'menu' | 'shopping' | 'products' | 'tips';
 
@@ -39,6 +40,7 @@ export default function App() {
     waterGoalJustReached,
     dismissWaterCelebration,
     setPortions,
+    toggleSashaGoutMode,
     toggleTheme,
     toggleFontScale,
     toggleSound,
@@ -75,6 +77,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [activeNutrientKey, setActiveNutrientKey] = useState<NutrientKey | null>(null);
+  const [goutGuideOpen, setGoutGuideOpen] = useState(false);
   const [linkedProductId, setLinkedProductId] = useState<string | null>(null);
   const [tipsInitialSubTab, setTipsInitialSubTab] = useState<'tips' | 'warmup' | null>(null);
   const [externalReplaceTarget, setExternalReplaceTarget] = useState<{
@@ -158,6 +161,9 @@ export default function App() {
           <TodayView
             portions={state.portions}
             onSetPortions={setPortions}
+            sashaGoutMode={state.sashaGoutMode}
+            onToggleSashaGoutMode={toggleSashaGoutMode}
+            onOpenGoutGuide={() => setGoutGuideOpen(true)}
             waterGoalMl={state.waterGoalMl}
             dailyTargets={state.dailyTargets}
             soundEnabled={state.soundEnabled}
@@ -190,6 +196,9 @@ export default function App() {
         {activeTab === 'menu' && (
           <MenuView
             portions={state.portions}
+            sashaGoutMode={state.sashaGoutMode}
+            onToggleSashaGoutMode={toggleSashaGoutMode}
+            onOpenGoutGuide={() => setGoutGuideOpen(true)}
             dailyTargets={state.dailyTargets}
             weeklyPlan={state.weeklyPlan}
             favoriteRecipeIds={state.favoriteRecipeIds}
@@ -243,6 +252,7 @@ export default function App() {
             onToggleSaveTip={toggleSaveTip}
             soundEnabled={state.soundEnabled}
             warmupDoneToday={Boolean(todayProgress.warmupDone)}
+            dailyProgressByDate={state.dailyProgressByDate}
             onCompleteWarmup={markWarmupDone}
             initialSubTab={tipsInitialSubTab}
             onClearInitialSubTab={() => setTipsInitialSubTab(null)}
@@ -291,6 +301,7 @@ export default function App() {
       <RecipeSheet
         recipe={openedRecipe}
         defaultPortions={state.portions}
+        sashaGoutMode={state.sashaGoutMode}
         soundEnabled={state.soundEnabled}
         isFavorite={openedRecipe ? state.favoriteRecipeIds.includes(openedRecipe.id) : false}
         isExcluded={openedRecipe ? state.excludedRecipeIds.includes(openedRecipe.id) : false}
@@ -325,6 +336,13 @@ export default function App() {
         nutrientKey={activeNutrientKey}
         dailyTargets={state.dailyTargets}
         onClose={() => setActiveNutrientKey(null)}
+      />
+
+      <GoutGuideSheet
+        isOpen={goutGuideOpen}
+        sashaGoutMode={state.sashaGoutMode}
+        onToggleSashaGoutMode={toggleSashaGoutMode}
+        onClose={() => setGoutGuideOpen(false)}
       />
     </div>
   );

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, Bookmark, Lightbulb, Shuffle } from 'lucide-react';
 import { HEALTH_TIPS } from '../data/labelsAndTips';
-import { TipCategory } from '../types/nutrition';
+import { DailyProgress, TipCategory } from '../types/nutrition';
 import { WarmupPanel } from './WarmupPanel';
 
 interface TipsViewProps {
@@ -9,7 +9,8 @@ interface TipsViewProps {
   onToggleSaveTip: (tipId: string) => void;
   soundEnabled: boolean;
   warmupDoneToday: boolean;
-  onCompleteWarmup: () => void;
+  dailyProgressByDate: Record<string, DailyProgress>;
+  onCompleteWarmup: (isStrength?: boolean) => void;
   initialSubTab?: 'tips' | 'warmup' | null;
   onClearInitialSubTab?: () => void;
 }
@@ -30,6 +31,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
   onToggleSaveTip,
   soundEnabled,
   warmupDoneToday,
+  dailyProgressByDate,
   onCompleteWarmup,
   initialSubTab,
   onClearInitialSubTab,
@@ -64,11 +66,11 @@ export const TipsView: React.FC<TipsViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-semibold text-[#1F1D1A] dark:text-[#F2EFE9]">
-            {subTab === 'warmup' ? 'Разминка на 5 минут дома' : 'Короткие советы для здоровья'}
+            {subTab === 'warmup' ? 'Движение и домашний тонус' : 'Короткие советы для здоровья'}
           </h1>
           <p className="text-[#5E584F] dark:text-[#B8B1A6] mt-1">
             {subTab === 'warmup'
-              ? 'Бережные движения для осанки, животика и хорошего настроения — без резких нагрузок.'
+              ? 'Бережные упражнения для удержания веса и плоского животика — понятно, без перегруза и с опорой.'
               : 'Простые привычки без жёстких ограничений — на основе современных исследований питания.'}
           </p>
         </div>
@@ -96,7 +98,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
             }`}
           >
             <Activity className="w-4 h-4 text-[#2F6B4B] dark:text-[#6BB68B]" />
-            Разминка 5 мин
+            Движение и тонус
           </button>
         </div>
       </div>
@@ -105,6 +107,7 @@ export const TipsView: React.FC<TipsViewProps> = ({
         <WarmupPanel
           soundEnabled={soundEnabled}
           warmupDoneToday={warmupDoneToday}
+          dailyProgressByDate={dailyProgressByDate}
           onCompleteWarmup={onCompleteWarmup}
         />
       ) : (

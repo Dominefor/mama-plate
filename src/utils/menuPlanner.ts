@@ -7,12 +7,14 @@ import {
   Recipe,
   WeeklyPlan,
 } from '../types/nutrition';
+import { assessRecipeForGout } from './goutRules';
 
 export function isRecipeAllowed(
   recipe: Recipe,
   excludedTags: ExcludeTag[],
   excludedProductIds: string[],
-  excludedRecipeIds: string[]
+  excludedRecipeIds: string[],
+  sashaGoutMode = false
 ): boolean {
   if (excludedRecipeIds.includes(recipe.id)) return false;
   if (recipe.tags.some((t) => excludedTags.includes(t))) return false;
@@ -23,6 +25,9 @@ export function isRecipeAllowed(
   ) {
     return false;
   }
+  if (sashaGoutMode && assessRecipeForGout(recipe).status === 'avoid') {
+    return false;
+  }
   return true;
 }
 
@@ -30,21 +35,22 @@ export function getAllowedRecipesForSlot(
   slot: MealSlotType,
   excludedTags: ExcludeTag[],
   excludedProductIds: string[],
-  excludedRecipeIds: string[]
+  excludedRecipeIds: string[],
+  sashaGoutMode = false
 ): Recipe[] {
   const exact = RECIPES.filter(
     (r) =>
       r.mealType === slot &&
-      isRecipeAllowed(r, excludedTags, excludedProductIds, excludedRecipeIds)
+      isRecipeAllowed(r, excludedTags, excludedProductIds, excludedRecipeIds, sashaGoutMode)
   );
   if (exact.length > 0) return exact;
 
-  // Запасной вариант, если пользователь скрыл слишком много блюд конкретного приёма пищи
   const withoutManualRecipeBlock = RECIPES.filter(
     (r) =>
       r.mealType === slot &&
       !r.tags.some((t) => excludedTags.includes(t)) &&
-      !r.ingredients.some((i) => i.productId && excludedProductIds.includes(i.productId))
+      !r.ingredients.some((i) => i.productId && excludedProductIds.includes(i.productId)) &&
+      (!sashaGoutMode || assessRecipeForGout(r).status !== 'avoid')
   );
   if (withoutManualRecipeBlock.length > 0) return withoutManualRecipeBlock;
 
@@ -58,26 +64,42 @@ const SLOT_SHARE: Record<MealSlotType, number> = {
   dinner: 0.26,
 };
 
+function hasMeatOrFish(r: Recipe): boolean {
+  return (
+    r.tags.includes('курица') ||
+    r.tags.includes('индейка') ||
+    r.tags.includes('говядина') ||
+    r.tags.includes('рыба')
+  );
+}
+
 function pickTopSlotCandidates(
   recipes: Recipe[],
   slot: MealSlotType,
   targets: MacroValues,
   usageCount: Record<string, number>,
-  limit: number
+  limit: number,
+  sashaGoutMode: boolean
 ): Recipe[] {
   const targetSlotKcal = targets.kcal * SLOT_SHARE[slot];
   return [...recipes]
     .sort((a, b) => {
+      const aGoutBonus =
+        sashaGoutMode && assessRecipeForGout(a).status === 'safe' ? 0.08 : 0;
+      const bGoutBonus =
+        sashaGoutMode && assessRecipeForGout(b).status === 'safe' ? 0.08 : 0;
       const aPenalty =
         (usageCount[a.id] || 0) * 1.1 +
         Math.abs(a.macros.kcal - targetSlotKcal) / Math.max(targetSlotKcal, 1) -
         (a.airFryer ? 0.05 : 0) -
-        (a.quickPrep ? 0.03 : 0);
+        (a.quickPrep ? 0.03 : 0) -
+        aGoutBonus;
       const bPenalty =
         (usageCount[b.id] || 0) * 1.1 +
         Math.abs(b.macros.kcal - targetSlotKcal) / Math.max(targetSlotKcal, 1) -
         (b.airFryer ? 0.05 : 0) -
-        (b.quickPrep ? 0.03 : 0);
+        (b.quickPrep ? 0.03 : 0) -
+        bGoutBonus;
       return aPenalty - bPenalty;
     })
     .slice(0, limit);
@@ -86,7 +108,8 @@ function pickTopSlotCandidates(
 function scoreCombo(
   meals: Recipe[],
   targets: MacroValues,
-  usageCount: Record<string, number>
+  usageCount: Record<string, number>,
+  sashaGoutMode: boolean
 ): number {
   const sum = meals.reduce(
     (acc, m) => ({
@@ -99,7 +122,6 @@ function scoreCombo(
     { kcal: 0, protein: 0, fat: 0, carbs: 0, fiber: 0 }
   );
 
-  // Нормированное отклонение от дневной цели (приоритет: калории, белок и клетчатка)
   const kcalErr = Math.abs(sum.kcal - targets.kcal) / Math.max(targets.kcal, 1);
   const proteinErr = Math.abs(sum.protein - targets.protein) / Math.max(targets.protein, 1);
   const fiberErr = Math.abs(sum.fiber - targets.fiber) / Math.max(targets.fiber, 1);
@@ -112,60 +134,74 @@ function scoreCombo(
     0
   );
 
+  // В режиме стола №6 для Саши мягко ограничиваем мясо/рыбу до 1 раза в день, чтобы не перегружать пуринами
+  let goutDayPenalty = 0;
+  if (sashaGoutMode) {
+    const meatFishCount = meals.filter(hasMeatOrFish).length;
+    if (meatFishCount > 1) {
+      goutDayPenalty += (meatFishCount - 1) * 0.65;
+    }
+  }
+
   return (
     kcalErr * 2.4 +
     proteinErr * 1.8 +
     fiberErr * 1.4 +
     fatErr * 0.7 +
     carbsErr * 0.7 +
-    repeatPenalty -
+    repeatPenalty +
+    goutDayPenalty -
     simplicityBonus
   );
 }
 
 /**
- * Автоматически подбирает 7-дневное меню под цель по калориям/БЖУ/клетчатке и все исключения.
- * Предварительный отбор топ-кандидатов на каждый приём делает расчёт мгновенным даже при 100+ рецептах.
+ * Автоматически подбирает 7-дневное меню под цель по калориям/БЖУ/клетчатке, исключения и диету №6 при подагре.
  */
 export function buildSmartWeeklyPlan(
   targets: MacroValues,
   excludedTags: ExcludeTag[],
   excludedProductIds: string[],
-  excludedRecipeIds: string[]
+  excludedRecipeIds: string[],
+  sashaGoutMode = false
 ): WeeklyPlan {
   const allBreakfasts = getAllowedRecipesForSlot(
     'breakfast',
     excludedTags,
     excludedProductIds,
-    excludedRecipeIds
+    excludedRecipeIds,
+    sashaGoutMode
   );
   const allLunches = getAllowedRecipesForSlot(
     'lunch',
     excludedTags,
     excludedProductIds,
-    excludedRecipeIds
+    excludedRecipeIds,
+    sashaGoutMode
   );
   const allSnacks = getAllowedRecipesForSlot(
     'snack',
     excludedTags,
     excludedProductIds,
-    excludedRecipeIds
+    excludedRecipeIds,
+    sashaGoutMode
   );
   const allDinners = getAllowedRecipesForSlot(
     'dinner',
     excludedTags,
     excludedProductIds,
-    excludedRecipeIds
+    excludedRecipeIds,
+    sashaGoutMode
   );
 
   const usageCount: Record<string, number> = {};
   const plan = {} as WeeklyPlan;
 
   DAYS_ORDER.forEach((day) => {
-    const breakfasts = pickTopSlotCandidates(allBreakfasts, 'breakfast', targets, usageCount, 7);
-    const lunches = pickTopSlotCandidates(allLunches, 'lunch', targets, usageCount, 7);
-    const snacks = pickTopSlotCandidates(allSnacks, 'snack', targets, usageCount, 7);
-    const dinners = pickTopSlotCandidates(allDinners, 'dinner', targets, usageCount, 7);
+    const breakfasts = pickTopSlotCandidates(allBreakfasts, 'breakfast', targets, usageCount, 7, sashaGoutMode);
+    const lunches = pickTopSlotCandidates(allLunches, 'lunch', targets, usageCount, 7, sashaGoutMode);
+    const snacks = pickTopSlotCandidates(allSnacks, 'snack', targets, usageCount, 7, sashaGoutMode);
+    const dinners = pickTopSlotCandidates(allDinners, 'dinner', targets, usageCount, 7, sashaGoutMode);
 
     let bestMeals: [Recipe, Recipe, Recipe, Recipe] = [
       breakfasts[0],
@@ -180,7 +216,7 @@ export function buildSmartWeeklyPlan(
         for (const s of snacks) {
           for (const d of dinners) {
             const combo: [Recipe, Recipe, Recipe, Recipe] = [b, l, s, d];
-            const score = scoreCombo(combo, targets, usageCount);
+            const score = scoreCombo(combo, targets, usageCount, sashaGoutMode);
             if (score < bestScore) {
               bestScore = score;
               bestMeals = combo;
@@ -206,14 +242,15 @@ export function buildSmartWeeklyPlan(
 }
 
 /**
- * Заменяет в текущем недельном плане только те блюда, которые попали под новые исключения.
+ * Заменяет в текущем недельном плане только те блюда, которые попали под исключения или режим подагры Саши.
  */
 export function sanitizeWeeklyPlan(
   currentPlan: WeeklyPlan,
   targets: MacroValues,
   excludedTags: ExcludeTag[],
   excludedProductIds: string[],
-  excludedRecipeIds: string[]
+  excludedRecipeIds: string[],
+  sashaGoutMode = false
 ): { plan: WeeklyPlan; replacedCount: number } {
   const nextPlan = { ...currentPlan } as WeeklyPlan;
   let replacedCount = 0;
@@ -228,11 +265,18 @@ export function sanitizeWeeklyPlan(
         slot,
         excludedTags,
         excludedProductIds,
-        excludedRecipeIds
+        excludedRecipeIds,
+        sashaGoutMode
       );
       if (
         !currentRecipe ||
-        !isRecipeAllowed(currentRecipe, excludedTags, excludedProductIds, excludedRecipeIds)
+        !isRecipeAllowed(
+          currentRecipe,
+          excludedTags,
+          excludedProductIds,
+          excludedRecipeIds,
+          sashaGoutMode
+        )
       ) {
         const targetKcal = targets.kcal * SLOT_SHARE[slot];
         const sorted = [...allowed].sort(

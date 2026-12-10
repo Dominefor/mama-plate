@@ -14,6 +14,7 @@ import { ExcludeTag, Recipe } from '../types/nutrition';
 import { isRecipeAllowed } from '../utils/menuPlanner';
 
 interface FridgeFinderPanelProps {
+  sashaGoutMode: boolean;
   excludedTags: ExcludeTag[];
   excludedProductIds: string[];
   excludedRecipeIds: string[];
@@ -22,6 +23,7 @@ interface FridgeFinderPanelProps {
 }
 
 export const FridgeFinderPanel: React.FC<FridgeFinderPanelProps> = ({
+  sashaGoutMode,
   excludedTags,
   excludedProductIds,
   excludedRecipeIds,
@@ -54,7 +56,7 @@ export const FridgeFinderPanel: React.FC<FridgeFinderPanelProps> = ({
     const hasCriteria = selectedGroups.length > 0 || queryWords.length > 0;
 
     let pool = RECIPES.filter((r) =>
-      isRecipeAllowed(r, excludedTags, excludedProductIds, excludedRecipeIds)
+      isRecipeAllowed(r, excludedTags, excludedProductIds, excludedRecipeIds, sashaGoutMode)
     );
 
     if (onlyAirFryer) {
@@ -116,6 +118,7 @@ export const FridgeFinderPanel: React.FC<FridgeFinderPanelProps> = ({
     customQuery,
     onlyAirFryer,
     onlyQuick,
+    sashaGoutMode,
     excludedTags,
     excludedProductIds,
     excludedRecipeIds,

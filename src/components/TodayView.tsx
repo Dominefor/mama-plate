@@ -13,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   Ruler,
+  ShieldCheck,
   Shuffle,
   SlidersHorizontal,
   Sparkles,
@@ -43,6 +44,7 @@ import {
   WeeklyPlan,
 } from '../types/nutrition';
 import { getCurrentDayKey, getDateKeyDaysAgo, getTimeGreeting } from '../utils/formatters';
+import { assessRecipeForGout } from '../utils/goutRules';
 import { playWaterGoalChime } from '../utils/sound';
 import { CravingHelperSheet } from './CravingHelperSheet';
 import { ExtraSnackSheet } from './ExtraSnackSheet';
@@ -52,6 +54,9 @@ import { WeeklySummaryPanel } from './WeeklySummaryPanel';
 interface TodayViewProps {
   portions: 1 | 2;
   onSetPortions: (p: 1 | 2) => void;
+  sashaGoutMode: boolean;
+  onToggleSashaGoutMode: () => void;
+  onOpenGoutGuide: () => void;
   waterGoalMl: number;
   dailyTargets: MacroValues;
   soundEnabled: boolean;
@@ -82,6 +87,9 @@ const SLOTS_ORDER: MealSlotType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 export const TodayView: React.FC<TodayViewProps> = ({
   portions,
   onSetPortions,
+  sashaGoutMode,
+  onToggleSashaGoutMode,
+  onOpenGoutGuide,
   waterGoalMl,
   dailyTargets,
   soundEnabled,
@@ -259,36 +267,63 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
 
           {subMode === 'day' && (
-            <div
-              className="inline-flex p-1.5 rounded-2xl bg-[#EFEAE0] dark:bg-[#24211D] border border-[#E6E0D4] dark:border-[#33302B]"
-              role="group"
-              aria-label="Режим порций"
-            >
-              <button
-                type="button"
-                onClick={() => onSetPortions(1)}
-                className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  portions === 1
-                    ? 'bg-white dark:bg-[#322E28] text-[#1F1D1A] dark:text-[#F2EFE9] shadow-xs'
-                    : 'text-[#5E584F] dark:text-[#B8B1A6] hover:text-[#1F1D1A] dark:hover:text-[#F2EFE9]'
-                }`}
+            <>
+              <div
+                className="inline-flex p-1.5 rounded-2xl bg-[#EFEAE0] dark:bg-[#24211D] border border-[#E6E0D4] dark:border-[#33302B]"
+                role="group"
+                aria-label="Режим порций"
               >
-                <User className="w-4 h-4 text-[#2F6B4B] dark:text-[#6BB68B]" />
-                Себе (×1)
-              </button>
-              <button
-                type="button"
-                onClick={() => onSetPortions(2)}
-                className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  portions === 2
-                    ? 'bg-white dark:bg-[#322E28] text-[#1F1D1A] dark:text-[#F2EFE9] shadow-xs'
-                    : 'text-[#5E584F] dark:text-[#B8B1A6] hover:text-[#1F1D1A] dark:hover:text-[#F2EFE9]'
-                }`}
-              >
-                <Users className="w-4 h-4 text-[#B85D38] dark:text-[#E08A63]" />
-                На двоих (×2)
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => onSetPortions(1)}
+                  className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    portions === 1
+                      ? 'bg-white dark:bg-[#322E28] text-[#1F1D1A] dark:text-[#F2EFE9] shadow-xs'
+                      : 'text-[#5E584F] dark:text-[#B8B1A6] hover:text-[#1F1D1A] dark:hover:text-[#F2EFE9]'
+                  }`}
+                >
+                  <User className="w-4 h-4 text-[#2F6B4B] dark:text-[#6BB68B]" />
+                  Себе (×1)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSetPortions(2)}
+                  className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    portions === 2
+                      ? 'bg-white dark:bg-[#322E28] text-[#1F1D1A] dark:text-[#F2EFE9] shadow-xs'
+                      : 'text-[#5E584F] dark:text-[#B8B1A6] hover:text-[#1F1D1A] dark:hover:text-[#F2EFE9]'
+                  }`}
+                >
+                  <Users className="w-4 h-4 text-[#B85D38] dark:text-[#E08A63]" />
+                  На двоих (×2)
+                </button>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onToggleSashaGoutMode}
+                  className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                    sashaGoutMode
+                      ? 'bg-[#2F6B4B] border-[#2F6B4B] text-white'
+                      : 'bg-white dark:bg-[#201E1B] border-[#E6E0D4] dark:border-[#33302B] text-[#4A453D] dark:text-[#D1CBBF] hover:border-[#2F6B4B]'
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  {sashaGoutMode ? 'Подагра Саши: учтена' : 'Для Саши (подагра)'}
+                </button>
+
+                {sashaGoutMode && (
+                  <button
+                    type="button"
+                    onClick={onOpenGoutGuide}
+                    className="min-h-[44px] inline-flex items-center px-3 py-2 rounded-xl text-sm font-semibold border border-[#DCE6DC] dark:border-[#2E3F34] bg-[#F4F7F4] dark:bg-[#1E2922] text-[#2F6B4B] dark:text-[#6BB68B] cursor-pointer whitespace-nowrap"
+                  >
+                    Памятка №6
+                  </button>
+                )}
+              </div>
+            </>
           )}
         </div>
       </section>
@@ -596,6 +631,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {todayRecipes.map(({ slot, recipe }) => {
                 const eaten = todayProgress.eatenMeals.includes(slot);
+                const goutInfo = sashaGoutMode ? assessRecipeForGout(recipe) : null;
                 return (
                   <div
                     key={slot}
@@ -625,6 +661,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       <p className="text-sm text-[#5E584F] dark:text-[#B8B1A6]">
                         {recipe.shortBenefit}
                       </p>
+                      {goutInfo && goutInfo.status === 'adapt' && (
+                        <p className="text-xs font-medium text-[#7B5D19] dark:text-[#E5C97B]">
+                          Для Саши: {goutInfo.tip}
+                        </p>
+                      )}
+                      {goutInfo && goutInfo.status === 'avoid' && (
+                        <p className="text-xs font-medium text-[#B85D38] dark:text-[#E08A63]">
+                          Не подходит для диеты №6 Саши — нажмите на кнопку замены справа.
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#EFEAE0] dark:border-[#33302B]">

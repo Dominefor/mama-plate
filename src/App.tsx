@@ -5,12 +5,14 @@ import {
   Home,
   Lightbulb,
   Moon,
+  RefreshCw,
   Settings,
   ShoppingBasket,
   Sun,
 } from 'lucide-react';
 import { useAppState } from './hooks/useAppState';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { usePWAUpdate } from './hooks/usePWAUpdate';
 import { DayOfWeekKey, MealSlotType, NutrientKey, Recipe } from './types/nutrition';
 import { TodayView } from './components/TodayView';
 import { MenuView } from './components/MenuView';
@@ -69,9 +71,14 @@ export default function App() {
     toggleSaveTip,
     exportBackupJson,
     importBackupJson,
+    setBackupReminderDays,
+    markBackupCompleted,
+    dismissBackupReminder,
+    isBackupDue,
   } = useAppState();
 
   const isOnline = useOnlineStatus();
+  const pwaUpdate = usePWAUpdate();
   const [activeTab, setActiveTab] = useState<AppTab>('today');
   const [openedRecipe, setOpenedRecipe] = useState<Recipe | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -146,10 +153,16 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="min-h-[40px] inline-flex items-center gap-2 rounded-xl bg-white dark:bg-[#221F1B] border border-[#E6E0D4] dark:border-[#33302B] hover:border-[#2F6B4B] px-3.5 py-2 text-sm font-semibold text-[#1F1D1A] dark:text-[#F2EFE9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="relative min-h-[40px] inline-flex items-center gap-2 rounded-xl bg-white dark:bg-[#221F1B] border border-[#E6E0D4] dark:border-[#33302B] hover:border-[#2F6B4B] px-3.5 py-2 text-sm font-semibold text-[#1F1D1A] dark:text-[#F2EFE9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Settings className="w-4 h-4 text-[#2F6B4B] dark:text-[#6BB68B]" />
               <span className="hidden sm:inline">Настройки</span>
+              {(pwaUpdate.needRefresh || isBackupDue) && (
+                <span
+                  aria-label="Есть уведомление в настройках"
+                  className="w-2.5 h-2.5 rounded-full bg-[#B85D38] dark:bg-[#E08A63]"
+                />
+              )}
             </button>
           </div>
         </div>
@@ -157,6 +170,65 @@ export default function App() {
 
       {/* Основное содержимое */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-24 md:py-8">
+        {pwaUpdate.needRefresh && !pwaUpdate.dismissedBanner && (
+          <div className="mb-6 rounded-2xl border border-[#2F6B4B] bg-[#EBF5EE] dark:bg-[#1E2E23] dark:border-[#5DA67E] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-base font-semibold text-[#1F1D1A] dark:text-[#F2EFE9]">
+                Вышло обновление «Тарелки Марины»
+              </div>
+              <p className="text-sm text-[#3A4A40] dark:text-[#CFE0D5]">
+                Нажмите «Обновить сейчас» — ваши записи, меню, талия и любимые рецепты останутся на месте.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={pwaUpdate.applyUpdate}
+                disabled={pwaUpdate.isApplying}
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#2F6B4B] hover:bg-[#25573C] disabled:opacity-60 text-white px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap"
+              >
+                <RefreshCw className={`w-4 h-4 ${pwaUpdate.isApplying ? 'animate-spin' : ''}`} />
+                {pwaUpdate.isApplying ? 'Обновляем…' : 'Обновить сейчас'}
+              </button>
+              <button
+                type="button"
+                onClick={pwaUpdate.dismissBanner}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CFE0D4] dark:border-[#2E4636] bg-white/80 dark:bg-[#201E1B] text-sm font-semibold text-[#4A453D] dark:text-[#D1CBBF] cursor-pointer whitespace-nowrap"
+              >
+                Позже
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isBackupDue && !(pwaUpdate.needRefresh && !pwaUpdate.dismissedBanner) && (
+          <div className="mb-6 rounded-2xl border border-[#ECD3C6] dark:border-[#4D3428] bg-[#FDF5F1] dark:bg-[#2B201B] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-base font-semibold text-[#7A3519] dark:text-[#F0B499]">
+                Пора сохранить резервную копию на память
+              </div>
+              <p className="text-sm text-[#5E584F] dark:text-[#D1CBBF]">
+                Сохраните ваши заметки, замеры талии и любимые рецепты в «Файлы» или «Заметки iPhone» — это займёт пару секунд.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#B85D38] hover:bg-[#9E4E2D] text-white px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap"
+              >
+                Сохранить копию
+              </button>
+              <button
+                type="button"
+                onClick={dismissBackupReminder}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#ECD3C6] dark:border-[#4D3428] bg-white/80 dark:bg-[#201E1B] text-sm font-semibold text-[#5E584F] dark:text-[#D1CBBF] cursor-pointer whitespace-nowrap"
+              >
+                Позже
+              </button>
+            </div>
+          </div>
+        )}
         {activeTab === 'today' && (
           <TodayView
             portions={state.portions}
@@ -323,6 +395,7 @@ export default function App() {
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         state={state}
+        pwaUpdate={pwaUpdate}
         onToggleTheme={toggleTheme}
         onToggleFontScale={toggleFontScale}
         onToggleSound={toggleSound}
@@ -330,6 +403,9 @@ export default function App() {
         onOpenTargetsModal={() => setTargetsOpen(true)}
         onExportBackupJson={exportBackupJson}
         onImportBackupJson={importBackupJson}
+        isBackupDue={isBackupDue}
+        onSetBackupReminderDays={setBackupReminderDays}
+        onMarkBackupCompleted={markBackupCompleted}
       />
 
       <NutrientInfoSheet

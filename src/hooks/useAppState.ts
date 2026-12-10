@@ -14,6 +14,7 @@ import {
   WaistFeeling,
 } from '../types/nutrition';
 import { getTodayKey } from '../utils/formatters';
+import { extractBackupJsonFromText } from '../utils/exportNotes';
 import { buildSmartWeeklyPlan, sanitizeWeeklyPlan } from '../utils/menuPlanner';
 import { playWaterGoalChime } from '../utils/sound';
 
@@ -58,6 +59,7 @@ const DEFAULT_STATE: UserState = {
   customShoppingItems: [],
   shoppingDaysScope: 7,
   savedTipIds: ['tip_protein_age', 'tip_fiber_belly', 'tip_airfryer_oil'],
+  backupReminderDays: 30,
 };
 
 function loadInitialState(): UserState {
@@ -574,9 +576,10 @@ export function useAppState() {
     return JSON.stringify(state, null, 2);
   }, [state]);
 
-  const importBackupJson = useCallback((rawJson: string): boolean => {
+  const importBackupJson = useCallback((rawInput: string): boolean => {
     try {
-      const parsed = JSON.parse(rawJson) as Partial<UserState>;
+      const cleaned = extractBackupJsonFromText(rawInput);
+      const parsed = JSON.parse(cleaned) as Partial<UserState>;
       if (!parsed || typeof parsed !== 'object') return false;
       setState((prev) => ({
         ...prev,
@@ -598,6 +601,51 @@ export function useAppState() {
       return false;
     }
   }, []);
+
+  const setBackupReminderDays = useCallback((backupReminderDays: 0 | 14 | 30) => {
+    setState((prev) => ({ ...prev, backupReminderDays }));
+  }, []);
+
+  const markBackupCompleted = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      lastBackupDate: todayKey,
+      lastBackupReminderDismissed: undefined,
+    }));
+  }, [todayKey]);
+
+  const dismissBackupReminder = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      lastBackupReminderDismissed: todayKey,
+    }));
+  }, [todayKey]);
+
+  const isBackupDue = (() => {
+    const reminderDays = state.backupReminderDays ?? 30;
+    if (reminderDays === 0) return false;
+
+    const daysBetween = (a: string, b: string) => {
+      const t1 = new Date(`${a}T00:00:00`).getTime();
+      const t2 = new Date(`${b}T00:00:00`).getTime();
+      if (Number.isNaN(t1) || Number.isNaN(t2)) return 0;
+      return Math.floor((t2 - t1) / (1000 * 60 * 60 * 24));
+    };
+
+    if (
+      state.lastBackupReminderDismissed &&
+      daysBetween(state.lastBackupReminderDismissed, todayKey) < 7
+    ) {
+      return false;
+    }
+
+    if (state.lastBackupDate) {
+      return daysBetween(state.lastBackupDate, todayKey) >= reminderDays;
+    }
+
+    const trackedCount = Object.keys(state.dailyProgressByDate).length;
+    return trackedCount >= 3 || state.waistHistory.length >= 1;
+  })();
 
   return {
     state,
@@ -635,5 +683,9 @@ export function useAppState() {
     toggleSaveTip,
     exportBackupJson,
     importBackupJson,
+    setBackupReminderDays,
+    markBackupCompleted,
+    dismissBackupReminder,
+    isBackupDue,
   };
 }

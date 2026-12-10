@@ -248,6 +248,9 @@ export interface UserState {
   customShoppingItems: CustomShoppingItem[];
   shoppingDaysScope: 4 | 7;
   savedTipIds: string[];
+  backupReminderDays?: 0 | 14 | 30;
+  lastBackupDate?: string;
+  lastBackupReminderDismissed?: string;
 }
 
 export const MARINA_DAILY_NORMS: MacroValues & { waterMl: number } = {

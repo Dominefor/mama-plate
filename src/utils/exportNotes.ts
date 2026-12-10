@@ -142,3 +142,72 @@ export function formatFavoritesForNotes(recipes: Recipe[], portions: number): st
   });
   return lines.join('\n').trim();
 }
+
+const BACKUP_START_MARKER = '---TARELKA_BACKUP_START---';
+const BACKUP_END_MARKER = '---TARELKA_BACKUP_END---';
+
+export async function exportBackupToFiles(
+  json: string,
+  filename: string
+): Promise<'shared' | 'downloaded'> {
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      const file = new File([json], filename, { type: 'application/json' });
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: 'Резервная копия — Тарелка Марины',
+          files: [file],
+        });
+        return 'shared';
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return 'shared';
+      }
+    }
+  }
+
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+  return 'downloaded';
+}
+
+export function formatBackupForAppleNotes(
+  json: string,
+  summary: {
+    dateLabel: string;
+    favoritesCount: number;
+    waistCount: number;
+    daysTracked: number;
+  }
+): string {
+  return [
+    `Резервная копия «Тарелка Марины» от ${summary.dateLabel}`,
+    `Сохранено: ${summary.daysTracked} дн. записей, ${summary.waistCount} замеров талии, ${summary.favoritesCount} любимых рецептов.`,
+    'Чтобы восстановить данные на новом телефоне, скопируйте всю эту заметку и вставьте в «Настройки → Восстановить из Заметок».',
+    '',
+    BACKUP_START_MARKER,
+    json,
+    BACKUP_END_MARKER,
+  ].join('\n');
+}
+
+export function extractBackupJsonFromText(rawText: string): string {
+  const trimmed = rawText.trim();
+  const startIdx = trimmed.indexOf(BACKUP_START_MARKER);
+  const endIdx = trimmed.indexOf(BACKUP_END_MARKER);
+  if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+    return trimmed.slice(startIdx + BACKUP_START_MARKER.length, endIdx).trim();
+  }
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+  return trimmed;
+}

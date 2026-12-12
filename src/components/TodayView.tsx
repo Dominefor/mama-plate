@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CalendarRange,
   Check,
+  Clock,
   Coffee,
   Droplets,
   GlassWater,
@@ -20,6 +21,7 @@ import {
   Trash2,
   User,
   Users,
+  Utensils,
   Volume2,
   VolumeX,
   X,
@@ -76,6 +78,8 @@ interface TodayViewProps {
   onRemoveWaistEntry: (id: string) => void;
   onOpenRecipe: (recipe: Recipe) => void;
   onRequestReplaceMeal: (day: DayOfWeekKey, slot: MealSlotType) => void;
+  onApplyLazyDay: () => void;
+  onOpenSnacksTab: () => void;
   onOpenTipsTab: () => void;
   onOpenWarmupTab: () => void;
   onOpenTargetsModal: () => void;
@@ -109,6 +113,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onRemoveWaistEntry,
   onOpenRecipe,
   onRequestReplaceMeal,
+  onApplyLazyDay,
+  onOpenSnacksTab,
   onOpenTipsTab,
   onOpenWarmupTab,
   onOpenTargetsModal,
@@ -592,6 +598,28 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyLazyDay();
+                    setWarmFeedback(
+                      'Сегодня ленивый день — подобрали самые быстрые блюда без долгой готовки.'
+                    );
+                  }}
+                  title="Заменить сегодняшние блюда на самые быстрые (остальная неделя не изменится)"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[#DCE6DC] dark:border-[#2E3F34] bg-[#F4F7F4] dark:bg-[#1E2922] hover:border-[#2F6B4B] px-3.5 py-2 text-sm font-semibold text-[#234E36] dark:text-[#96D1AE] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Clock className="w-4 h-4 text-[#2F6B4B] dark:text-[#6BB68B]" />
+                  Ленивый день
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenSnacksTab}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[#E6E0D4] dark:border-[#33302B] bg-white dark:bg-[#201E1B] hover:border-[#2F6B4B] px-3.5 py-2 text-sm font-semibold text-[#1F1D1A] dark:text-[#F2EFE9] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Utensils className="w-4 h-4 text-[#2F6B4B] dark:text-[#6BB68B]" />
+                  Перекусы и кафе
+                </button>
                 <button
                   type="button"
                   onClick={() => setExtraSnackOpen(true)}

@@ -58,6 +58,7 @@ export default function App() {
     removeWaistEntry,
     replaceMealInPlan,
     resetWeeklyPlan,
+    applyLazyDayToday,
     toggleFavorite,
     toggleExcludeTag,
     toggleExcludeProduct,
@@ -87,6 +88,9 @@ export default function App() {
   const [goutGuideOpen, setGoutGuideOpen] = useState(false);
   const [linkedProductId, setLinkedProductId] = useState<string | null>(null);
   const [tipsInitialSubTab, setTipsInitialSubTab] = useState<'tips' | 'warmup' | null>(null);
+  const [menuInitialSubTab, setMenuInitialSubTab] = useState<
+    'week' | 'fridge' | 'snacks' | 'favorites' | null
+  >(null);
   const [externalReplaceTarget, setExternalReplaceTarget] = useState<{
     day: DayOfWeekKey;
     slot: MealSlotType;
@@ -255,6 +259,11 @@ export default function App() {
             onRemoveWaistEntry={removeWaistEntry}
             onOpenRecipe={setOpenedRecipe}
             onRequestReplaceMeal={handleRequestReplaceFromToday}
+            onApplyLazyDay={applyLazyDayToday}
+            onOpenSnacksTab={() => {
+              setMenuInitialSubTab('snacks');
+              setActiveTab('menu');
+            }}
             onOpenTipsTab={() => {
               setTipsInitialSubTab('tips');
               setActiveTab('tips');
@@ -287,6 +296,9 @@ export default function App() {
             onOpenTargetsModal={() => setTargetsOpen(true)}
             externalReplaceTarget={externalReplaceTarget}
             onClearExternalReplace={() => setExternalReplaceTarget(null)}
+            initialSubTab={menuInitialSubTab}
+            onClearInitialSubTab={() => setMenuInitialSubTab(null)}
+            onAddExtraSnack={addExtraSnack}
           />
         )}
 

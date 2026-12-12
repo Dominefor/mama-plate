@@ -253,6 +253,48 @@ export interface UserState {
   lastBackupReminderDismissed?: string;
 }
 
+export type SnackIdeaCategory =
+  | 'home_nocook'
+  | 'batch_prep'
+  | 'sasha_trip'
+  | 'sasha_moment'
+  | 'dessert';
+
+export type SashaCompatibility = 'safe' | 'adapt' | 'marina_only';
+
+export interface SnackIdeaItem {
+  id: string;
+  category: SnackIdeaCategory;
+  title: string;
+  subtitle: string;
+  prepTimeLabel: string;
+  storageLabel?: string;
+  portionLabel: string;
+  macros: MacroValues;
+  ingredientsShort: string;
+  steps: string[];
+  whyItHelps: string;
+  sashaStatus: SashaCompatibility;
+  sashaNote?: string;
+  linkedRecipeId?: string;
+}
+
+export interface CafeSwapItem {
+  id: string;
+  section: 'Супы' | 'Горячее и гарниры' | 'Салаты и закуски' | 'Десерты и напитки';
+  insteadOf: string;
+  betterChoice: string;
+  whyMarina: string;
+  sashaRule: string;
+}
+
+export interface HealthyHabitCard {
+  id: string;
+  situation: string;
+  habit: string;
+  whyItWorks: string;
+}
+
 export const MARINA_DAILY_NORMS: MacroValues & { waterMl: number } = {
   kcal: 1600,
   protein: 78,

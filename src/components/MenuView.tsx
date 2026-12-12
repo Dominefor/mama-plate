@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Ban,
   Check,
+  Cookie,
   Flame,
   Heart,
   Refrigerator,
@@ -19,6 +20,7 @@ import { DAYS_ORDER, MEAL_LABELS, RECIPES } from '../data/recipes';
 import {
   DayOfWeekKey,
   ExcludeTag,
+  ExtraSnackEntry,
   MacroValues,
   MealSlotType,
   Recipe,
@@ -29,6 +31,7 @@ import { exportToAppleNotes, formatFavoritesForNotes } from '../utils/exportNote
 import { assessRecipeForGout } from '../utils/goutRules';
 import { isRecipeAllowed } from '../utils/menuPlanner';
 import { FridgeFinderPanel } from './FridgeFinderPanel';
+import { SnackIdeasPanel } from './SnackIdeasPanel';
 
 interface MenuViewProps {
   portions: 1 | 2;
@@ -51,6 +54,9 @@ interface MenuViewProps {
   onOpenTargetsModal: () => void;
   externalReplaceTarget: { day: DayOfWeekKey; slot: MealSlotType } | null;
   onClearExternalReplace: () => void;
+  initialSubTab?: 'week' | 'fridge' | 'snacks' | 'favorites' | null;
+  onClearInitialSubTab?: () => void;
+  onAddExtraSnack: (snack: Omit<ExtraSnackEntry, 'id' | 'createdAt'>) => void;
 }
 
 const SLOTS_ORDER: MealSlotType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
@@ -90,8 +96,13 @@ export const MenuView: React.FC<MenuViewProps> = ({
   onOpenTargetsModal,
   externalReplaceTarget,
   onClearExternalReplace,
+  initialSubTab,
+  onClearInitialSubTab,
+  onAddExtraSnack,
 }) => {
-  const [subTab, setSubTab] = useState<'week' | 'fridge' | 'favorites'>('week');
+  const [subTab, setSubTab] = useState<'week' | 'fridge' | 'snacks' | 'favorites'>(
+    initialSubTab || 'week'
+  );
   const [selectedDay, setSelectedDay] = useState<DayOfWeekKey>(getCurrentDayKey());
   const [replaceTarget, setReplaceTarget] = useState<{
     day: DayOfWeekKey;
@@ -102,6 +113,13 @@ export const MenuView: React.FC<MenuViewProps> = ({
   const [assignFavRecipe, setAssignFavRecipe] = useState<Recipe | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [notesMsg, setNotesMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+      onClearInitialSubTab?.();
+    }
+  }, [initialSubTab, onClearInitialSubTab]);
 
   const activeReplace = externalReplaceTarget || replaceTarget;
 
@@ -233,6 +251,18 @@ export const MenuView: React.FC<MenuViewProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setSubTab('snacks')}
+            className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              subTab === 'snacks'
+                ? 'bg-white dark:bg-[#322E28] text-[#1F1D1A] dark:text-[#F2EFE9] shadow-xs'
+                : 'text-[#5E584F] dark:text-[#B8B1A6]'
+            }`}
+          >
+            <Cookie className="w-4 h-4 text-[#B85D38] dark:text-[#E08A63]" />
+            Перекусы и кафе
+          </button>
+          <button
+            type="button"
             onClick={() => setSubTab('favorites')}
             className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               subTab === 'favorites'
@@ -246,7 +276,15 @@ export const MenuView: React.FC<MenuViewProps> = ({
         </div>
       </div>
 
-      {subTab === 'fridge' ? (
+      {subTab === 'snacks' ? (
+        <SnackIdeasPanel
+          sashaGoutMode={sashaGoutMode}
+          onToggleSashaGoutMode={onToggleSashaGoutMode}
+          onOpenGoutGuide={onOpenGoutGuide}
+          onOpenRecipe={onOpenRecipe}
+          onAddExtraSnack={onAddExtraSnack}
+        />
+      ) : subTab === 'fridge' ? (
         <FridgeFinderPanel
           sashaGoutMode={sashaGoutMode}
           excludedTags={excludedTags}

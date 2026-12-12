@@ -13,9 +13,13 @@ import {
   WaistEntry,
   WaistFeeling,
 } from '../types/nutrition';
-import { getTodayKey } from '../utils/formatters';
+import { getCurrentDayKey, getTodayKey } from '../utils/formatters';
 import { extractBackupJsonFromText } from '../utils/exportNotes';
-import { buildSmartWeeklyPlan, sanitizeWeeklyPlan } from '../utils/menuPlanner';
+import {
+  buildSmartWeeklyPlan,
+  pickLazyDayMeals,
+  sanitizeWeeklyPlan,
+} from '../utils/menuPlanner';
 import { playWaterGoalChime } from '../utils/sound';
 
 const STORAGE_KEY = 'tarelka_mariny_v1';
@@ -428,6 +432,23 @@ export function useAppState() {
     }));
   }, []);
 
+  const applyLazyDayToday = useCallback(() => {
+    const dayKey = getCurrentDayKey();
+    setState((prev) => ({
+      ...prev,
+      weeklyPlan: {
+        ...prev.weeklyPlan,
+        [dayKey]: pickLazyDayMeals(
+          prev.weeklyPlan[dayKey],
+          prev.excludedTags,
+          prev.excludedProductIds,
+          prev.excludedRecipeIds,
+          prev.sashaGoutMode
+        ),
+      },
+    }));
+  }, []);
+
   const toggleFavorite = useCallback((recipeId: string) => {
     setState((prev) => {
       const exists = prev.favoriteRecipeIds.includes(recipeId);
@@ -670,6 +691,7 @@ export function useAppState() {
     removeWaistEntry,
     replaceMealInPlan,
     resetWeeklyPlan,
+    applyLazyDayToday,
     toggleFavorite,
     toggleExcludeTag,
     toggleExcludeProduct,

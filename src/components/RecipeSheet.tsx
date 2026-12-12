@@ -65,6 +65,7 @@ export const RecipeSheet: React.FC<RecipeSheetProps> = ({
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
   const [timerEndsAt, setTimerEndsAt] = useState<number | null>(null);
   const [timerFinished, setTimerFinished] = useState<boolean>(false);
+  const [checkedSteps, setCheckedSteps] = useState<number[]>([]);
 
   useEffect(() => {
     setPortions(defaultPortions);
@@ -74,7 +75,14 @@ export const RecipeSheet: React.FC<RecipeSheetProps> = ({
     setTimerRunning(false);
     setTimerEndsAt(null);
     setTimerFinished(false);
+    setCheckedSteps([]);
   }, [recipe?.id, defaultPortions]);
+
+  const toggleStepChecked = (index: number) => {
+    setCheckedSteps((prev) =>
+      prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]
+    );
+  };
 
   useEffect(() => {
     if (!timerRunning || timerEndsAt === null) return;
@@ -456,23 +464,59 @@ export const RecipeSheet: React.FC<RecipeSheetProps> = ({
               </div>
             )}
 
+            <p className="text-xs text-[#5E584F] dark:text-[#B8B1A6] mb-3">
+              Нажмите на любой шаг, чтобы отметить его галочкой во время готовки.
+            </p>
+
             <ol className="space-y-3">
               {recipe.steps.map((step, i) => {
                 const stepMinutes = extractStepTimerMinutes(step);
+                const isDone = checkedSteps.includes(i);
                 return (
                   <li
                     key={i}
-                    className="flex items-start gap-3.5 rounded-2xl bg-[#FAF8F4] dark:bg-[#25221E] p-4 border border-[#EFEAE0] dark:border-[#33302B]"
+                    onClick={() => toggleStepChecked(i)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleStepChecked(i);
+                      }
+                    }}
+                    aria-pressed={isDone}
+                    className={`flex items-start gap-3.5 rounded-2xl p-4 border transition-colors cursor-pointer select-none ${
+                      isDone
+                        ? 'bg-[#F1F6F2] dark:bg-[#1E2B22] border-[#2F6B4B]/50 dark:border-[#5DA67E]/60'
+                        : 'bg-[#FAF8F4] dark:bg-[#25221E] border-[#EFEAE0] dark:border-[#33302B] hover:border-[#C9C1B2]'
+                    }`}
                   >
-                    <span className="w-7 h-7 rounded-full bg-[#2F6B4B] text-white text-sm font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                      {i + 1}
+                    <span
+                      className={`w-7 h-7 rounded-full text-sm font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums transition-colors ${
+                        isDone
+                          ? 'bg-[#2F6B4B] text-white'
+                          : 'bg-[#2F6B4B]/15 dark:bg-[#2F6B4B]/35 text-[#2F6B4B] dark:text-[#96D1AE]'
+                      }`}
+                    >
+                      {isDone ? <Check className="w-4 h-4" /> : i + 1}
                     </span>
                     <div className="flex-1 space-y-2">
-                      <p className="text-[#1F1D1A] dark:text-[#F2EFE9] leading-relaxed">{step}</p>
+                      <p
+                        className={`leading-relaxed ${
+                          isDone
+                            ? 'text-[#3A4A40] dark:text-[#B5C9BC] line-through decoration-[#2F6B4B]/50'
+                            : 'text-[#1F1D1A] dark:text-[#F2EFE9]'
+                        }`}
+                      >
+                        {step}
+                      </p>
                       {stepMinutes && (
                         <button
                           type="button"
-                          onClick={() => startStepTimer(stepMinutes, `Шаг ${i + 1} · ${stepMinutes} мин`)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            startStepTimer(stepMinutes, `Шаг ${i + 1} · ${stepMinutes} мин`);
+                          }}
                           className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#201E1B] border border-[#D9D1C3] dark:border-[#3A352E] hover:border-[#2F6B4B] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#2F6B4B] dark:text-[#6BB68B] cursor-pointer"
                         >
                           <Timer className="w-4 h-4" />

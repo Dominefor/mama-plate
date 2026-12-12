@@ -293,3 +293,54 @@ export function sanitizeWeeklyPlan(
 
   return { plan: nextPlan, replacedCount };
 }
+
+/**
+ * Подбирает на один день самые быстрые и простые блюда (до 10–12 мин / без сложной готовки),
+ * не меняя остальные дни недели и учитывая исключения + режим подагры Саши.
+ */
+export function pickLazyDayMeals(
+  currentDayMeals: Record<MealSlotType, string>,
+  excludedTags: ExcludeTag[],
+  excludedProductIds: string[],
+  excludedRecipeIds: string[],
+  sashaGoutMode = false
+): Record<MealSlotType, string> {
+  const slots: MealSlotType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+  const next = { ...currentDayMeals };
+  let meatFishPicked = 0;
+
+  slots.forEach((slot) => {
+    const allowed = getAllowedRecipesForSlot(
+      slot,
+      excludedTags,
+      excludedProductIds,
+      excludedRecipeIds,
+      sashaGoutMode
+    );
+    if (allowed.length === 0) return;
+
+    const sorted = [...allowed].sort((a, b) => {
+      const aSpeed = (a.quickPrep ? 0 : 12) + a.prepMinutes + (a.airFryer ? 3 : 0);
+      const bSpeed = (b.quickPrep ? 0 : 12) + b.prepMinutes + (b.airFryer ? 3 : 0);
+
+      const aGoutMeatPenalty = sashaGoutMode && meatFishPicked >= 1 && hasMeatOrFish(a) ? 25 : 0;
+      const bGoutMeatPenalty = sashaGoutMode && meatFishPicked >= 1 && hasMeatOrFish(b) ? 25 : 0;
+
+      const aSamePenalty = a.id === currentDayMeals[slot] ? 4 : 0;
+      const bSamePenalty = b.id === currentDayMeals[slot] ? 4 : 0;
+
+      return aSpeed + aGoutMeatPenalty + aSamePenalty - (bSpeed + bGoutMeatPenalty + bSamePenalty);
+    });
+
+    const chosen = sorted[0];
+    if (chosen) {
+      next[slot] = chosen.id;
+      if (hasMeatOrFish(chosen)) {
+        meatFishPicked++;
+      }
+    }
+  });
+
+  return next;
+}
+
